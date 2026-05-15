@@ -24,12 +24,28 @@ class OrderShipmentDataGrid extends DataGrid
     public function prepareQueryBuilder()
     {
         $queryBuilder = DB::table('shipments')
+
+            // Relación con productos del envío
+            ->leftJoin('shipment_items', 'shipments.id', '=', 'shipment_items.shipment_id')
+            ->leftJoin('products', 'shipment_items.product_id', '=', 'products.id')
+
             ->leftJoin('addresses as order_address_shipping', function ($leftJoin) {
                 $leftJoin->on('order_address_shipping.order_id', '=', 'shipments.order_id')
-                    ->where('order_address_shipping.address_type', OrderAddress::ADDRESS_TYPE_SHIPPING);
+                    ->where(
+                        'order_address_shipping.address_type',
+                        OrderAddress::ADDRESS_TYPE_SHIPPING
+                    );
             })
+
             ->leftJoin('orders', 'shipments.order_id', '=', 'orders.id')
-            ->leftJoin('inventory_sources', 'shipments.inventory_source_id', '=', 'inventory_sources.id')
+
+            ->leftJoin(
+                'inventory_sources',
+                'shipments.inventory_source_id',
+                '=',
+                'inventory_sources.id'
+            )
+
             ->select(
                 'shipments.id as shipment_id',
                 'orders.increment_id as shipment_order_id',
@@ -37,16 +53,64 @@ class OrderShipmentDataGrid extends DataGrid
                 'orders.created_at as order_date',
                 'shipments.created_at as shipment_created_at'
             )
-            ->addSelect(DB::raw('CONCAT('.DB::getTablePrefix().'order_address_shipping.first_name, " ", '.DB::getTablePrefix().'order_address_shipping.last_name) as shipped_to'))
-            ->selectRaw('IF('.DB::getTablePrefix().'shipments.inventory_source_id IS NOT NULL,'.DB::getTablePrefix().'inventory_sources.name, '.DB::getTablePrefix().'shipments.inventory_source_name) as inventory_source_name');
+
+            ->addSelect(
+                DB::raw(
+                    'CONCAT('
+                    .DB::getTablePrefix().'order_address_shipping.first_name, " ", '
+                    .DB::getTablePrefix().'order_address_shipping.last_name
+                    ) as shipped_to'
+                )
+            )
+
+            ->selectRaw(
+                'IF('
+                .DB::getTablePrefix().'shipments.inventory_source_id IS NOT NULL, '
+                .DB::getTablePrefix().'inventory_sources.name, '
+                .DB::getTablePrefix().'shipments.inventory_source_name
+                ) as inventory_source_name'
+            );
+
+        /**
+         * FILTRO MARKETPLACE
+         * Superadmin (ID=1) ve todo
+         * Cada vendedor solo sus envíos
+         */
+        if (auth()->guard('admin')->check()) {
+            $admin = auth()->guard('admin')->user();
+
+            if ($admin->id != 1) {
+                $queryBuilder->where('products.seller_id', $admin->id);
+            }
+        }
+
+        $queryBuilder->groupBy('shipments.id');
 
         $this->addFilter('shipment_id', 'shipments.id');
         $this->addFilter('shipment_order_id', 'orders.increment_id');
         $this->addFilter('shipment_total_qty', 'shipments.total_qty');
-        $this->addFilter('inventory_source_name', DB::raw('IF('.DB::getTablePrefix().'shipments.inventory_source_id IS NOT NULL,'.DB::getTablePrefix().'inventory_sources.name, '.DB::getTablePrefix().'shipments.inventory_source_name)'));
+
+        $this->addFilter(
+            'inventory_source_name',
+            DB::raw(
+                'IF('
+                .DB::getTablePrefix().'shipments.inventory_source_id IS NOT NULL, '
+                .DB::getTablePrefix().'inventory_sources.name, '
+                .DB::getTablePrefix().'shipments.inventory_source_name)'
+            )
+        );
+
         $this->addFilter('order_date', 'orders.created_at');
         $this->addFilter('shipment_created_at', 'shipments.created_at');
-        $this->addFilter('shipped_to', DB::raw('CONCAT('.DB::getTablePrefix().'order_address_shipping.first_name, " ", '.DB::getTablePrefix().'order_address_shipping.last_name)'));
+
+        $this->addFilter(
+            'shipped_to',
+            DB::raw(
+                'CONCAT('
+                .DB::getTablePrefix().'order_address_shipping.first_name, " ", '
+                .DB::getTablePrefix().'order_address_shipping.last_name)'
+            )
+        );
 
         return $queryBuilder;
     }

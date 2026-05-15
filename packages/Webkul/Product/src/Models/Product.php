@@ -32,6 +32,7 @@ class Product extends Model implements ProductContract
     protected $fillable = [
         'type',
         'attribute_family_id',
+        'seller_id',
         'sku',
         'parent_id',
     ];
@@ -73,6 +74,14 @@ class Product extends Model implements ProductContract
     public function attribute_family(): BelongsTo
     {
         return $this->belongsTo(AttributeFamilyProxy::modelClass());
+    }
+
+    public function seller(): BelongsTo
+    {
+        return $this->belongsTo(
+            \Webkul\User\Models\Admin::class,
+            'seller_id'
+        );
     }
 
     /**

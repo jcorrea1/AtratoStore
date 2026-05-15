@@ -32,6 +32,8 @@ class OrderTransactionDataGrid extends DataGrid
     {
         $queryBuilder = DB::table('order_transactions')
             ->leftJoin('orders', 'order_transactions.order_id', '=', 'orders.id')
+            ->leftJoin('order_items', 'orders.id', '=', 'order_items.order_id')
+            ->leftJoin('products', 'order_items.product_id', '=', 'products.id')
             ->select(
                 'order_transactions.id as id',
                 'order_transactions.transaction_id as transaction_id',
@@ -41,6 +43,19 @@ class OrderTransactionDataGrid extends DataGrid
                 'order_transactions.amount as amount',
                 'order_transactions.status as status'
             );
+
+        /**
+         * Si no es superadmin, solo ve transacciones de sus productos.
+         */
+        if (auth()->guard('admin')->check()) {
+            $admin = auth()->guard('admin')->user();
+
+            if ($admin->id != 1) {
+                $queryBuilder->where('products.seller_id', $admin->id);
+            }
+        }
+
+        $queryBuilder->groupBy('order_transactions.id');
 
         $this->addFilter('id', 'order_transactions.id');
         $this->addFilter('transaction_id', 'order_transactions.transaction_id');

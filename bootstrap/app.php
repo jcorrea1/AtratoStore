@@ -46,6 +46,13 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
 
         $middleware->trustProxies(at: '*');
+
+        $middleware->alias([
+        'auth.marketplace'  => \Custom\Marketplace\Http\Middleware\MarketplaceWebAuth::class,
+        'guest.marketplace' => \Custom\Marketplace\Http\Middleware\MarketplaceWebGuest::class,
+        'marketplace.seller'=> \Custom\Marketplace\Http\Middleware\EnsureUserIsSeller::class,
+        'marketplace.admin' => \Custom\Marketplace\Http\Middleware\EnsureUserIsAdmin::class,
+    ]);
     })
     ->withSchedule(function (Schedule $schedule) {
         //

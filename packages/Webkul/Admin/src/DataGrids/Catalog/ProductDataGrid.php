@@ -42,6 +42,10 @@ class ProductDataGrid extends DataGrid
          */
         $queryBuilder = DB::table('product_flat')
             ->distinct()
+
+            // IMPORTANTE: unir tabla products para acceder a seller_id
+            ->leftJoin('products', 'product_flat.product_id', '=', 'products.id')
+
             ->leftJoin('attribute_families as af', 'product_flat.attribute_family_id', '=', 'af.id')
             ->leftJoin('product_inventories', 'product_flat.product_id', '=', 'product_inventories.product_id')
             ->leftJoin('product_images', 'product_flat.product_id', '=', 'product_images.product_id')
@@ -50,6 +54,7 @@ class ProductDataGrid extends DataGrid
                 $leftJoin->on('pc.category_id', '=', 'ct.category_id')
                     ->where('ct.locale', app()->getLocale());
             })
+
             ->select(
                 'product_flat.locale',
                 'product_flat.channel',
@@ -66,10 +71,31 @@ class ProductDataGrid extends DataGrid
                 'product_flat.visible_individually',
                 'af.name as attribute_family',
             )
-            ->addSelect(DB::raw('SUM(DISTINCT '.$tablePrefix.'product_inventories.qty) as quantity'))
-            ->addSelect(DB::raw('COUNT(DISTINCT '.$tablePrefix.'product_images.id) as images_count'))
-            ->where('product_flat.locale', app()->getLocale())
-            ->groupBy('product_flat.product_id');
+
+            ->addSelect(DB::raw(
+                'SUM(DISTINCT '.$tablePrefix.'product_inventories.qty) as quantity'
+            ))
+
+            ->addSelect(DB::raw(
+                'COUNT(DISTINCT '.$tablePrefix.'product_images.id) as images_count'
+            ))
+
+            ->where('product_flat.locale', app()->getLocale());
+
+        /**
+         * FILTRO MULTIVENDEDOR
+         * Superadmin (ID=1) ve todo.
+         * Los demás solo ven sus productos.
+         */
+        if (auth()->guard('admin')->check()) {
+            $admin = auth()->guard('admin')->user();
+
+            if ($admin->id != 1) {
+                $queryBuilder->where('products.seller_id', $admin->id);
+            }
+        }
+
+        $queryBuilder->groupBy('product_flat.product_id');
 
         $this->addFilter('product_id', 'product_flat.product_id');
         $this->addFilter('channel', 'product_flat.channel');

@@ -89,4 +89,5 @@ return [
     TaxServiceProvider::class,
     ThemeServiceProvider::class,
     UserServiceProvider::class,
+    Custom\Marketplace\Providers\MarketplaceServiceProvider::class,
 ];

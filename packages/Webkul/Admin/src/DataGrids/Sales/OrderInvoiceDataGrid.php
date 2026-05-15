@@ -20,7 +20,13 @@ class OrderInvoiceDataGrid extends DataGrid
         $tablePrefix = DB::getTablePrefix();
 
         $queryBuilder = DB::table('invoices')
+
+            // Relación con productos facturados
+            ->leftJoin('invoice_items', 'invoices.id', '=', 'invoice_items.invoice_id')
+            ->leftJoin('products', 'invoice_items.product_id', '=', 'products.id')
+
             ->leftJoin('orders', 'invoices.order_id', '=', 'orders.id')
+
             ->select(
                 'invoices.id as id',
                 'orders.increment_id as order_id',
@@ -28,7 +34,29 @@ class OrderInvoiceDataGrid extends DataGrid
                 'invoices.base_grand_total as base_grand_total',
                 'invoices.created_at as created_at'
             )
-            ->selectRaw("CASE WHEN {$tablePrefix}invoices.increment_id IS NOT NULL THEN {$tablePrefix}invoices.increment_id ELSE {$tablePrefix}invoices.id END AS increment_id");
+
+            ->selectRaw(
+                "CASE
+                    WHEN {$tablePrefix}invoices.increment_id IS NOT NULL
+                    THEN {$tablePrefix}invoices.increment_id
+                    ELSE {$tablePrefix}invoices.id
+                END AS increment_id"
+            );
+
+        /**
+         * FILTRO MARKETPLACE
+         * Superadmin (ID=1) ve todo
+         * Cada vendedor solo sus facturas
+         */
+        if (auth()->guard('admin')->check()) {
+            $admin = auth()->guard('admin')->user();
+
+            if ($admin->id != 1) {
+                $queryBuilder->where('products.seller_id', $admin->id);
+            }
+        }
+
+        $queryBuilder->groupBy('invoices.id');
 
         $this->addFilter('increment_id', 'invoices.increment_id');
         $this->addFilter('order_id', 'orders.increment_id');

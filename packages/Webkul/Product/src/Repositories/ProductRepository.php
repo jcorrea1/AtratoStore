@@ -53,6 +53,14 @@ class ProductRepository extends Repository
      */
     public function create(array $data)
     {
+        /**
+         * Si hay usuario autenticado en el admin,
+         * lo guardamos como seller_id.
+         */
+        if (auth()->guard('admin')->check()) {
+            $data['seller_id'] = auth()->guard('admin')->user()->id;
+        }
+
         $typeInstance = app(config('product_types.'.$data['type'].'.class'));
 
         $product = $typeInstance->create($data);

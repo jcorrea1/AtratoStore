@@ -18,9 +18,14 @@ class OrderRefundDataGrid extends DataGrid
     {
         $queryBuilder = DB::table('refunds')
             ->leftJoin('orders', 'refunds.order_id', '=', 'orders.id')
+            ->leftJoin('order_items', 'orders.id', '=', 'order_items.order_id')
+            ->leftJoin('products', 'order_items.product_id', '=', 'products.id')
             ->leftJoin('addresses as order_address_billing', function ($leftJoin) {
                 $leftJoin->on('order_address_billing.order_id', '=', 'orders.id')
-                    ->where('order_address_billing.address_type', OrderAddress::ADDRESS_TYPE_BILLING);
+                    ->where(
+                        'order_address_billing.address_type',
+                        OrderAddress::ADDRESS_TYPE_BILLING
+                    );
             })
             ->select(
                 'refunds.id',
@@ -29,9 +34,37 @@ class OrderRefundDataGrid extends DataGrid
                 'refunds.base_grand_total',
                 'refunds.created_at'
             )
-            ->addSelect(DB::raw('CONCAT('.DB::getTablePrefix().'order_address_billing.first_name, " ", '.DB::getTablePrefix().'order_address_billing.last_name) as billed_to'));
+            ->addSelect(
+                DB::raw(
+                    'CONCAT('
+                    .DB::getTablePrefix().'order_address_billing.first_name, " ", '
+                    .DB::getTablePrefix().'order_address_billing.last_name
+                    ) as billed_to'
+                )
+            );
 
-        $this->addFilter('billed_to', DB::raw('CONCAT('.DB::getTablePrefix().'order_address_billing.first_name, " ", '.DB::getTablePrefix().'order_address_billing.last_name)'));
+        /**
+         * Si no es superadmin, solo ve reembolsos de sus productos.
+         */
+        if (auth()->guard('admin')->check()) {
+            $admin = auth()->guard('admin')->user();
+
+            if ($admin->id != 1) {
+                $queryBuilder->where('products.seller_id', $admin->id);
+            }
+        }
+
+        $queryBuilder->groupBy('refunds.id');
+
+        $this->addFilter(
+            'billed_to',
+            DB::raw(
+                'CONCAT('
+                .DB::getTablePrefix().'order_address_billing.first_name, " ", '
+                .DB::getTablePrefix().'order_address_billing.last_name)'
+            )
+        );
+
         $this->addFilter('id', 'refunds.id');
         $this->addFilter('increment_id', 'orders.increment_id');
         $this->addFilter('state', 'refunds.state');
